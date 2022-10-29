@@ -1,6 +1,6 @@
 # set OS to your operating system (SOLARIS, WINDOWS, LINUX64_LEGACY, MACOS)
 
-  OS		= LINUX64
+  OS		= MACIN64
 
 # C standard
 
@@ -44,7 +44,10 @@ SHELL = /bin/bash
 CFLAGS = \
         -m64 \
 	-Iinclude \
-	-D$(OS)
+	-D$(OS) -Wall
+
+DEBUG_FLAGS = \
+		-g -DDEBUG
 
 #------------------------------------------------------------------------------
 #       Linker tool, flags and libraries 
@@ -66,13 +69,25 @@ example:
 	echo "--------------------"
 	echo "$(CFI): ... creating the executable"
 	echo "--------------------"
-	$(CC) $(CFLAGS) code/get_positions.c $(LIBS_DIR) $(LIBS) -o bin/get_positions
+	$(CC) $(CFLAGS) code/get_positions.c $(LIBS_DIR) $(LIBS) -o bin/get_positions_darwin
+
+debug:
+	echo "--------------------"
+	echo "$(CFI): ... creating the debug-executable"
+	echo "--------------------"
+	$(CC) $(CFLAGS) $(DEBUG_FLAGS) code/get_positions.c $(LIBS_DIR) $(LIBS) -o bin/get_positions
 
 shared:
 	echo "--------------------"
 	echo "$(CFI): ... creating shared library"
 	echo "--------------------"
-	$(CC) -fPIC -shared $(CFLAGS) code/get_positions.c $(LIBS_DIR) $(LIBS) -o bin/get_positions.so
+	$(CC) -fPIC -shared $(CFLAGS) code/get_positions.c $(LIBS_DIR) $(LIBS) -o bin/get_positions_darwin.so
+
+shared_debug:
+	echo "--------------------"
+	echo "$(CFI): ... creating shared debug library"
+	echo "--------------------"
+	$(CC) -fPIC -shared $(CFLAGS) $(DEBUG_FLAGS) code/get_positions.c $(LIBS_DIR) $(LIBS) -o bin/get_positions_darwin.so
 
 spice:
 	echo "--------------------"
