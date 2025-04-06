@@ -1,10 +1,12 @@
-name: Testing
+name: Full Test
 
 on:
   push:
-    branches:
+    tags:
       - '*'
-      - '!master'
+    branches:
+      - master
+  pull_request:
   workflow_dispatch:
 
 jobs:
@@ -29,9 +31,10 @@ jobs:
           mkdir test_report
           source .venv/bin/activate
           export GITLAB_CI="GITLAB_CI"
-          tox
+          tox -- --runslow
       - name: Upload test report
         uses: actions/upload-artifact@v4
         with:
           name: test-report
           path: test_report/
+          retention-days: 1
