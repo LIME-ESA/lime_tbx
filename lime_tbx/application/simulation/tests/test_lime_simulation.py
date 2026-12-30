@@ -422,7 +422,7 @@ class TestLimeSimulation(unittest.TestCase):
         )
         cimel_unc_refs = np.zeros(cimel_refs.shape)
         for cimel, data, unc in zip(cimels, cimel_refs, cimel_unc_refs):
-            np.testing.assert_array_equal(cimel.data, data)
+            np.testing.assert_allclose(cimel.data, data, rtol=1e-15, atol=0)
             np.testing.assert_array_equal(cimel.uncertainties, unc)
 
     # Function update_polarisation

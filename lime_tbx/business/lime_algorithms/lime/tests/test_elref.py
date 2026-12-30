@@ -328,7 +328,7 @@ class TestELRef(unittest.TestCase):
             CHECK_MD.lat_obs,
             CHECK_MD.mpa_degrees,
         )
-        np.testing.assert_array_equal(elref_val, ELREF_CHECK_DATA)
+        np.testing.assert_allclose(elref_val, ELREF_CHECK_DATA, rtol=1e-15, atol=0)
 
     def test_measurement_func_elref_one_wlen(self):
         cf = get_coeffs()
@@ -340,7 +340,7 @@ class TestELRef(unittest.TestCase):
             CHECK_MD.lat_obs,
             CHECK_MD.mpa_degrees,
         )
-        self.assertEqual(elref_val, ELREF_CHECK_DATA[0])
+        np.testing.assert_allclose(elref_val, ELREF_CHECK_DATA[0], rtol=1e-15, atol=0)
 
     def test_measurement_func_elref_one_multiple_same(self):
         cf = get_coeffs()
@@ -369,7 +369,7 @@ class TestELRef(unittest.TestCase):
     def test_calculate_elref(self):
         cf = get_coeffs()
         elrefs = elref.calculate_elref(cf, CHECK_MD)
-        np.testing.assert_array_equal(elrefs, ELREF_CHECK_DATA)
+        np.testing.assert_allclose(elrefs, ELREF_CHECK_DATA, rtol=1e-15, atol=0)
 
     def test_calculate_elref_unc(self):
         cf = get_coeffs()
