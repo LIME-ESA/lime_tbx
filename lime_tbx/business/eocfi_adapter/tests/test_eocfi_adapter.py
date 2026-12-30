@@ -6,6 +6,8 @@ import os
 import unittest
 import numpy as np
 import spiceypy as spice
+import spicedmoon
+import spicedmoon.basics
 
 from ..eocfi_adapter import EOCFIConverter, _get_file_datetimes
 from lime_tbx.common.datatypes import KernelsPath, LimeException, EocfiPath
@@ -43,6 +45,19 @@ DT1 = datetime(2016, 1, 1, 15, 0, 2, tzinfo=timezone.utc)
 def get_eocfi_converter() -> EOCFIConverter:
     return EOCFIConverter(EOCFI_PATH, KERNELS_PATH)
 
+def _load_kernels(kernels_path: str):
+    kernels = _BASIC_KERNELS + _MOON_KERNELS
+    for kernel in kernels:
+        k_path = os.path.join(kernels_path, kernel)
+        spicedmoon.basics.furnsh_safer(k_path)
+
+def _clear_kernels():
+    spice.kclear()
+
+def _change_frames(
+    coords: np.ndarray, source_frame: str, target_frame: str, et: float
+) -> np.ndarray:
+    return spicedmoon.coordinates._change_frames(coords, source_frame, target_frame, et)
 
 class TestEOCFIConverter(unittest.TestCase):
     def test__get_file_datetimes(self):
@@ -234,16 +249,16 @@ class TestEOCFIConverter(unittest.TestCase):
         coords1 = (
             np.array(eo.get_satellite_position_rectangular("SENTINEL-3A", dates)) / 1000
         )
-        SPICEAdapter._load_kernels(KERNELS_PATH.main_kernels_path)
+        _load_kernels(KERNELS_PATH.main_kernels_path)
         coords1 = np.array(
             [
-                SPICEAdapter._change_frames(
+                _change_frames(
                     coord, "ITRF93", sat_pos_ref, spice.datetime2et(date)
                 )
                 for coord, date in zip(coords1, dates)
             ]
         )
-        SPICEAdapter._clear_kernels()
+        _clear_kernels()
         distances = np.linalg.norm(coords0 - coords1, axis=1)
         max_dist = 14000
         for c0, c1, dist in zip(coords0, coords1, distances):
@@ -272,16 +287,16 @@ class TestEOCFIConverter(unittest.TestCase):
         coords1 = (
             np.array(eo.get_satellite_position_rectangular("SENTINEL-3B", dates)) / 1000
         )
-        SPICEAdapter._load_kernels(KERNELS_PATH.main_kernels_path)
+        _load_kernels(KERNELS_PATH.main_kernels_path)
         coords1 = np.array(
             [
-                SPICEAdapter._change_frames(
+                _change_frames(
                     coord, "ITRF93", sat_pos_ref, spice.datetime2et(date)
                 )
                 for coord, date in zip(coords1, dates)
             ]
         )
-        SPICEAdapter._clear_kernels()
+        _clear_kernels()
         distances = np.linalg.norm(coords0 - coords1, axis=1)
         max_dist = 14000
         for c0, c1, dist in zip(coords0, coords1, distances):
@@ -308,16 +323,16 @@ class TestEOCFIConverter(unittest.TestCase):
         coords1 = (
             np.array(eo.get_satellite_position_rectangular("PROBA-V", dates)) / 1000
         )
-        SPICEAdapter._load_kernels(KERNELS_PATH.main_kernels_path)
+        _load_kernels(KERNELS_PATH.main_kernels_path)
         coords1 = np.array(
             [
-                SPICEAdapter._change_frames(
+                _change_frames(
                     coord, "ITRF93", sat_pos_ref, spice.datetime2et(date)
                 )
                 for coord, date in zip(coords1, dates)
             ]
         )
-        SPICEAdapter._clear_kernels()
+        _clear_kernels()
         distances = np.linalg.norm(coords0 - coords1, axis=1)
         max_dist = 8000
         for c0, c1, dist in zip(coords0, coords1, distances):
@@ -342,16 +357,16 @@ class TestEOCFIConverter(unittest.TestCase):
         coords1 = (
             np.array(eo.get_satellite_position_rectangular("PLEIADES 1B", dates)) / 1000
         )
-        SPICEAdapter._load_kernels(KERNELS_PATH.main_kernels_path)
+        _load_kernels(KERNELS_PATH.main_kernels_path)
         coords1 = np.array(
             [
-                SPICEAdapter._change_frames(
+                _change_frames(
                     coord, "ITRF93", sat_pos_ref, spice.datetime2et(date)
                 )
                 for coord, date in zip(coords1, dates)
             ]
         )
-        SPICEAdapter._clear_kernels()
+        _clear_kernels()
         distances = np.linalg.norm(coords0 - coords1, axis=1)
         max_dist = 11000
         for c0, c1, dist in zip(coords0, coords1, distances):

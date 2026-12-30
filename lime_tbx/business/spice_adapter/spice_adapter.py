@@ -1,32 +1,21 @@
 """
 This module acts as an interface/adapter with NASA's SPICE software.
+This is done through multiple abstraction and adaptation layers:
+`spice_adapter` (this module) -> `spicedmoon` -> `spiceypy` -> SPICE
 
 It exports the following classes:
     * ISPICEAdapter - Interface that contains the methods of this module.
     * SPICEAdapter - Class that implements the methods exported by this module.
 """
 
-"""___Built-In Modules___"""
 from abc import ABC, abstractmethod
 from datetime import datetime
 from typing import List, Union, Tuple, Callable
-import os
 
-"""___Third-Party Modules___"""
 import spicedmoon
-import spicedmoon.basics
-import spiceypy as spice
 import numpy as np
 
-"""___LIME_TBX Modules___"""
 from lime_tbx.common import datatypes
-
-"""___Authorship___"""
-__author__ = "Javier Gatón Herguedas"
-__created__ = "01/03/2022"
-__maintainer__ = "Javier Gatón Herguedas"
-__email__ = "gaton@goa.uva.es"
-__status__ = "Development"
 
 
 class ISPICEAdapter(ABC):
@@ -367,65 +356,15 @@ class SPICEAdapter(ISPICEAdapter):
         ]
 
     @staticmethod
-    def _load_kernels(kernels_path: str):
-        kernels = [
-            "moon_pa_de421_1900-2050.bpc",
-            "moon_080317.tf",
-            "pck00010.tpc",
-            "naif0011.tls",
-            "de421.bsp",
-            "earth_assoc_itrf93.tf",
-            "earth_latest_high_prec.bpc",
-            "earth_070425_370426_predict.bpc",
-        ]
-        for kernel in kernels:
-            k_path = os.path.join(kernels_path, kernel)
-            spicedmoon.basics.furnsh_safer(k_path)
-
-    @staticmethod
-    def _clear_kernels():
-        spice.kclear()
-
-    @staticmethod
-    def _change_frames(
-        coords: np.ndarray, source_frame: str, target_frame: str, et: float
-    ) -> np.ndarray:
-        if "MOON" not in target_frame:
-            trans_matrix = spice.pxform(source_frame, target_frame, et)
-            return spice.mxv(trans_matrix, coords)
-        moon_pos_satref, _ = spice.spkpos("MOON", et, source_frame, "NONE", "EARTH")
-        rotation = spice.pxform(source_frame, target_frame, et)
-        # set moon center as zero point
-        sat_pos_translate = np.zeros(3)
-        sat_pos_translate[0] = coords[0] - moon_pos_satref[0]
-        sat_pos_translate[1] = coords[1] - moon_pos_satref[1]
-        sat_pos_translate[2] = coords[2] - moon_pos_satref[2]
-        return spice.mxv(rotation, sat_pos_translate)
-
-    @staticmethod
     def to_rectangular_same_frame(
         latlonheights: List[Tuple[float, float, float]],
         body: str,
         kernels_path: str,
     ):  # h in meters
-        SPICEAdapter._load_kernels(kernels_path)
-        _, radios = spice.bodvrd(body, "RADII", 3)
-        eq_rad = radios[0]  # Equatorial Radius
-        pol_rad = radios[2]  # Polar radius
-        flattening = (eq_rad - pol_rad) / eq_rad
-        poss_iaus = []
-        for llh in latlonheights:
-            pos_iau = spice.georec(
-                spice.rpd() * llh[1],
-                spice.rpd() * llh[0],
-                llh[2] / 1000,
-                eq_rad,
-                flattening,
-            )
-            poss_iaus.append(pos_iau)
-        SPICEAdapter._clear_kernels()
-        poss_iaus = list(map(lambda n: n * 1000, poss_iaus))
-        return poss_iaus  # in meters
+        llh_list = [(l[0], l[1], l[2]/1000) for l in latlonheights]
+        xyz_list = spicedmoon.to_rectangular_same_frame(llh_list, body, kernels_path)
+        xyz_list = list(map(lambda n: n * 1000, xyz_list))
+        return xyz_list
 
     @staticmethod
     def to_rectangular_multiple(
@@ -436,27 +375,10 @@ class SPICEAdapter(ISPICEAdapter):
         source_frame: str = "IAU_EARTH",
         target_frame: str = "J2000",
     ):  # h in meters
-        SPICEAdapter._load_kernels(kernels_path)
-        _, radios = spice.bodvrd(body, "RADII", 3)
-        eq_rad = radios[0]  # Equatorial Radius
-        pol_rad = radios[2]  # Polar radius
-        flattening = (eq_rad - pol_rad) / eq_rad
-        poss_iaus = []
-        ets = spice.datetime2et(datetimes)
-        for llh, et in zip(latlonheights, ets):
-            pos_iau = spice.georec(
-                spice.rpd() * llh[1],
-                spice.rpd() * llh[0],
-                llh[2] / 1000,
-                eq_rad,
-                flattening,
-            )
-            poss_iaus.append(
-                SPICEAdapter._change_frames(pos_iau, source_frame, target_frame, et)
-            )
-        SPICEAdapter._clear_kernels()
-        poss_iaus = list(map(lambda n: n * 1000, poss_iaus))
-        return poss_iaus  # in meters
+        llh_list = [(l[0], l[1], l[2]/1000) for l in latlonheights]
+        xyz_list = spicedmoon.to_rectangular_multiple(llh_list, body, datetimes, kernels_path, source_frame, target_frame)
+        xyz_list = list(map(lambda n: n * 1000, xyz_list))
+        return xyz_list
 
     @staticmethod
     def to_planetographic_same_frame(
@@ -464,26 +386,9 @@ class SPICEAdapter(ISPICEAdapter):
         body: str,
         kernels_path: str,
     ):
-        SPICEAdapter._load_kernels(kernels_path)
-        _, radii = spice.bodvrd(body, "RADII", 3)
-        eq_rad = radii[0]  # Equatorial Radius
-        pol_rad = radii[2]  # Polar radius
-        flattening = (eq_rad - pol_rad) / eq_rad
-        llh_list = []  # alt km
-        for xyz in xyz_list:
-            pos_iau = np.array(list(map(lambda n: n / 1000, xyz)))
-            llh = spice.recgeo(pos_iau, eq_rad, flattening)
-            llh_list.append(llh)
-        SPICEAdapter._clear_kernels()
-        for i, llh in enumerate(llh_list):
-            lat = llh[1] * spice.dpr()
-            lon = llh[0] * spice.dpr()
-            alt = llh[2] * 1000
-            while lon < -180:
-                lon += 360
-            while lon > 180:
-                lon -= 360
-            llh_list[i] = (lat, lon, alt)
+        xyz_list = [tuple(map(lambda n: n/1000, xyz)) for xyz in xyz_list]
+        llh_list = spicedmoon.to_planetographic_same_frame(xyz_list, body, kernels_path)
+        llh_list = [[llh[0], llh[1], llh[2]*1000] for llh in llh_list]
         return llh_list
 
     @staticmethod
@@ -495,30 +400,9 @@ class SPICEAdapter(ISPICEAdapter):
         source_frame: str = "J2000",
         target_frame: str = "IAU_EARTH",
     ):  # in meters
-        SPICEAdapter._load_kernels(kernels_path)
-        _, radii = spice.bodvrd(body, "RADII", 3)
-        eq_rad = radii[0]  # Equatorial Radius
-        pol_rad = radii[2]  # Polar radius
-        flattening = (eq_rad - pol_rad) / eq_rad
-        llh_list = []  # alt km
-        ets = spice.datetime2et(datetimes)
-        for xyz, et in zip(xyz_list, ets):
-            pos_iau = np.array(list(map(lambda n: n / 1000, xyz)))
-            pos_iau_proc = SPICEAdapter._change_frames(
-                pos_iau, source_frame, target_frame, et
-            )
-            llh = spice.recgeo(pos_iau_proc, eq_rad, flattening)
-            llh_list.append(llh)
-        SPICEAdapter._clear_kernels()
-        for i, llh in enumerate(llh_list):
-            lat = llh[1] * spice.dpr()
-            lon = llh[0] * spice.dpr()
-            alt = llh[2] * 1000
-            while lon < -180:
-                lon += 360
-            while lon > 180:
-                lon -= 360
-            llh_list[i] = (lat, lon, alt)
+        xyz_list = [tuple(map(lambda n: n/1000, xyz)) for xyz in xyz_list]
+        llh_list = spicedmoon.to_planetographic_multiple(xyz_list, body, datetimes, kernels_path, source_frame, target_frame)
+        llh_list = [[llh[0], llh[1], llh[2]*1000] for llh in llh_list]
         return llh_list
 
     @staticmethod
